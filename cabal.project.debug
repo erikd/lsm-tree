@@ -43,7 +43,7 @@ constraints:
   , nonempty-containers >= 0.3.2
 
 -- cabal-allow-newer
-if impl (ghc >= 9.14)
+if impl (ghc >= 9.12)
   allow-newer:
     , aeson:QuickCheck
     , aeson:containers
