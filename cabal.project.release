@@ -5,7 +5,6 @@ index-state:
 
 packages:
   ./lsm-tree
-  ./blockio
 
 tests: True
 benchmarks: True
