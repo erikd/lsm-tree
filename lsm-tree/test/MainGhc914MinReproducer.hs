@@ -4,51 +4,42 @@
 --
 --   dupRun r = withRollback reg (dupRef r) releaseRef
 --
---   buildLookupTree reg (CompletedTreeMerge r) =
---     LookupBatch . V.singleton <$!> dupRun r
---
--- GHC 9.14 inlines dupRef1 (IO-specialized dupRef, StableSystem unfolding),
+-- GHC 9.14 inlines dupRef1 (IO-specialised dupRef, StableSystem unfolding),
 -- exposing a call to the cross-module opaque CPR worker $w$sdupRef. After
--- consAction's writeMutVar# on the shared registry MutVar (inside
--- withRollback), GHC 9.14 defers Ref re-assembly into a lazy thunk.
+-- withRollback's modifyMutVar' (writeMutVar#) on the registry MutVar,
+-- GHC 9.14 defers Ref re-assembly into a lazy thunk.
 --
 -- GHC 9.12 does not exhibit this behaviour.
+--
+-- The key to reproducing the bug is the cross-module boundary: dupRef's CPR
+-- return worker ($w$sdupRef) is compiled in lsm-tree:ghc914-min-lib, which
+-- is a separate library component from this test suite, so it remains opaque.
 module Main (main) where
 
-import           Control.ActionRegistry (withActionRegistry, withRollback)
-import           Control.RefCount       (RefCounted (..), RefCounter, dupRef,
-                                         newRef, releaseRef, withRefCtx)
-import           NoThunks.Class         (OnlyCheckWhnf (..), noThunks)
+import           Control.ActionRegistry   (withActionRegistry, withRollback)
+import           Control.RefCount         (RefCounted (..), RefCounter, RefCtx,
+                                           withRefCtx, newRef, dupRef,
+                                           releaseRef)
+import           NoThunks.Class           (OnlyCheckWhnf (..), noThunks)
 import           Test.Tasty
 import           Test.Tasty.HUnit
 
--- | Minimal object type: just wraps a RefCounter.
--- Mirrors Run IO h (the object stored in a Ref): an object that has a
--- RefCounter (obtained via the RefCounted class).
-newtype MinObj = MinObj { minRefCounter :: RefCounter IO }
+-- | Minimal concrete object type for 'RefCounted IO'.
+newtype TestObj = TestObj { _refCounter :: RefCounter IO }
 
-instance RefCounted IO MinObj where
-  getRefCounter = minRefCounter
+instance RefCounted IO TestObj where
+    getRefCounter = _refCounter
 
 main :: IO ()
 main = defaultMain $
     testCase "no thunks in dupRef result" $
-        withRefCtx $ \refCtx -> do
-            -- Create a minimal Ref MinObj (mirrors an existing Ref (Run IO h))
-            ref <- newRef refCtx (pure ()) MinObj
-            -- Mirror the buggy production pattern:
-            --   dupRun r = withRollback reg (dupRef r) releaseRef
-            -- On GHC 9.14: dupRef1 (IO-specialised dupRef, SPECIALISE pragma)
-            -- inlines at the call site, exposing the cross-module CPR worker
-            -- $w$sdupRef. After consAction's writeMutVar# on the registry,
-            -- GHC 9.14 defers Ref/RefTracker re-assembly to a lazy thunk.
-            -- OnlyCheckWhnf detects this without recursing into RefTracker
-            -- fields (which lack NoThunks instances).
+        withRefCtx $ \(refCtx :: RefCtx) -> do
+            ref    <- newRef refCtx (pure ()) TestObj
             result <- withActionRegistry $ \reg -> do
                 dup_ref <- withRollback reg (dupRef ref) releaseRef
-                r <- noThunks [] (OnlyCheckWhnf dup_ref)
-                -- Release dup_ref inside the action registry body so that
-                -- on success the registered rollback is a no-op at abort time.
+                r       <- noThunks [] (OnlyCheckWhnf dup_ref)
+                -- Release dup_ref inside the registry body so that on success
+                -- the registered rollback is a no-op at commit/abort time.
                 releaseRef dup_ref
                 return r
             releaseRef ref

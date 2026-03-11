@@ -822,6 +822,26 @@ test-suite lsm-tree-test
 
   ghc-options:     -threaded
 
+-- Standalone copy of lsm-tree:control compiled as its own library component.
+-- The cross-module boundary ensures that dupRef's CPR return worker
+-- ($w$sdupRef) is opaque to the test suite, which is what triggers the
+-- GHC 9.14 deferred re-assembly bug.
+library ghc914-min-lib
+  import:          language, warnings
+  visibility:      private
+  hs-source-dirs:  src-control
+  exposed-modules:
+    Control.ActionRegistry
+    Control.Concurrent.Class.MonadSTM.RWVar
+    Control.RefCount
+
+  build-depends:
+    , base                   >=4.16 && <4.23
+    , deepseq                ^>=1.4 || ^>=1.5
+    , io-classes             ^>=1.6 || ^>=1.7 || ^>=1.8.0.1 || ^>=1.9
+    , io-classes:strict-stm
+    , primitive              ^>=0.9
+
 test-suite lsm-tree-test-ghc9.14-min
   import:          language, warnings
   -- This test suite exists specifically to test with GHC 9.14, which gives
@@ -835,8 +855,8 @@ test-suite lsm-tree-test-ghc9.14-min
   main-is:         MainGhc914MinReproducer.hs
 
   build-depends:
-    , base            <5
-    , lsm-tree:control
+    , base                       <5
+    , lsm-tree:ghc914-min-lib
     , nothunks
     , tasty
     , tasty-hunit
