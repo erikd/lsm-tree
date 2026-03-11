@@ -822,7 +822,7 @@ test-suite lsm-tree-test
 
   ghc-options:     -threaded
 
-test-suite lsm-tree-test-ghc9.14
+test-suite lsm-tree-test-ghc9.14-min
   import:          language, warnings
   -- This test suite exists specifically to test with GHC 9.14, which gives
   -- redundant constraint warnings on some constraints that are needed for
@@ -832,60 +832,14 @@ test-suite lsm-tree-test-ghc9.14
       -Wno-redundant-constraints
   type:            exitcode-stdio-1.0
   hs-source-dirs:  test
-  main-is:         MainGhc914.hs
-  other-modules:
-    Database.LSMTree.Class
-    Database.LSMTree.Class.Common
-    Database.LSMTree.Model.IO
-    Database.LSMTree.Model.Session
-    Database.LSMTree.Model.Table
-    Paths_lsm_tree
-    Test.Database.LSMTree.StateMachine
-    Test.Database.LSMTree.StateMachine.Op
-    Test.Util.FS
-    Test.Util.FS.Error
-    Test.Util.Orphans
-    Test.Util.PrettyProxy
-    Test.Util.QC
-    Test.Util.QLS
-    Test.Util.TypeFamilyWrappers
+  main-is:         MainGhc914MinReproducer.hs
 
-  autogen-modules: Paths_lsm_tree
   build-depends:
-    , barbies
-    , base                    <5
-    , bitvec
-    , blockio
-    , blockio:sim
-    , bytestring
-    , constraints
-    , containers
-    , contra-tracer
-    , cryptohash-sha256
-    , directory
-    , fs-api
-    , fs-sim
-    , io-classes
-    , io-classes:strict-mvar
-    , io-classes:strict-stm
-    , io-sim
-    , lsm-tree
+    , base            <5
     , lsm-tree:control
-    , lsm-tree:core
-    , lsm-tree:extras
-    , mtl
     , nothunks
-    , primitive
-    , QuickCheck
-    , quickcheck-classes
-    , quickcheck-dynamic
-    , quickcheck-instances
-    , quickcheck-lockstep     >=0.8
     , tasty
-    , tasty-quickcheck
-    , temporary
-    , text
-    , vector
+    , tasty-hunit
 
   ghc-options:     -threaded
 
